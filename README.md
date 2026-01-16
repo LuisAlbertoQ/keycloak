@@ -190,12 +190,58 @@ Flujo esperado:
 ---
 
 ## Estructura del proyecto
-- `lib/main.dart`: rutas y tema
-- `lib/config/keycloak_config.dart`: configuración centralizada de Keycloak (issuer, clientId, redirect, scopes)
-- `lib/services/auth_service.dart`: login, refresh, logout, almacenamiento seguro, lectura de `id_token`
-- `lib/screens/splash_screen.dart`: verificación de autenticación inicial
-- `lib/screens/login_screen.dart`: botón de login y manejo de estados
-- `lib/screens/home_screen.dart`: muestra información del usuario y opción de logout
+
+Vista general de carpetas y responsabilidades. Las rutas son relativas a `lib/` a menos que se indique lo contrario.
+
+- `lib/main.dart`
+  - Punto de entrada de Flutter. Configura MaterialApp, tema y rutas iniciales.
+
+- `lib/config/`
+  - `keycloak_config.dart`: variables y utilidades de configuración relacionadas con Keycloak (issuer, realm, clientId, redirectScheme/redirectUri, scopes). Es la única fuente de verdad para datos de configuración usados por AuthService y por la configuración nativa (Android/iOS deben reflejar el mismo scheme/host del redirect).
+
+- `lib/services/`
+  - `auth_service.dart`: capa de autenticación con Keycloak usando Authorization Code + PKCE vía flutter_appauth.
+    - Funciones principales: login(), refreshToken(), logout().
+    - Almacenamiento de tokens en `flutter_secure_storage`.
+    - Parsing de ID Token para información básica de usuario.
+  - `adra_api_service.dart`: cliente HTTP para consumir la API de negocio de ADRA.
+    - Inserta el token Bearer en las solicitudes.
+    - Punto central para manejar timeouts/errores y (opcionalmente) refresco de token cuando sea necesario.
+
+- `lib/models/`
+  - Modelos de dominio y DTOs para serialización/deserialización de datos de la API y del perfil del usuario:
+    - `menu.dart`, `module.dart`: descripción de módulos/menú disponibles para el usuario.
+    - `person.dart`, `profile.dart`, `company.dart`: entidades de perfil y organización.
+    - `user_data.dart`, `user_with_modules.dart`: agregados/response que combinan datos de usuario y sus módulos.
+  - Todos implementan fromJson/toJson y usan null-safety.
+
+- `lib/screens/`
+  - Pantallas de la app divididas por contexto:
+    - `splash_screen.dart`: decide navegación según si hay sesión válida (intenta refresh al inicio).
+    - `login_screen.dart`: inicia el flujo de autenticación y maneja estados/errores de login.
+    - `home/`: módulo de UI para el Home.
+      - `home_screen.dart`: orquesta la carga de datos del usuario y renderiza módulos.
+      - `widgets/`: componentes reutilizables del Home.
+        - `module_card.dart`: tarjeta de un módulo con icono y acciones.
+        - `modules_grid.dart`: grilla responsive de módulos.
+        - `modules_header.dart`: cabecera con título/acciones.
+        - `user_info_card.dart`: datos básicos del usuario autenticado.
+        - `module_details_dialog.dart`: diálogo con detalles/acciones del módulo.
+
+- `lib/utils/`
+  - Utilidades y helpers transversales a la UI/servicios.
+    - `module_icons.dart`: mapea identificadores de módulos a iconos/representaciones visuales.
+
+- `android/` (nativo)
+  - `app/src/main/AndroidManifest.xml`: permisos de red y actividad `RedirectUriReceiverActivity` para manejar el retorno del login (scheme/host deben coincidir con `redirectUri` del proyecto).
+  - Recursos (ic_launcher, styles.xml) y configuración de Gradle.
+
+- `ios/` (nativo)
+  - `Runner/Info.plist`: URL Types para el scheme del redirect OIDC y configuración ATS (transporte seguro).
+  - Storyboards de lanzamiento y AppDelegate por defecto.
+
+- `test/`
+  - `widget_test.dart`: pruebas de ejemplo. Se recomienda añadir tests de modelos y de servicios (AuthService/ADRA API) con mocks.
 
 ---
 
